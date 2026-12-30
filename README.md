@@ -1,14 +1,19 @@
-# University of Mississippi · Oxford campus
+# Oxford campus | interactive exterior study
 
-Open index.html directly in a WebGL 2 browser. The viewer runs offline. Choose a view, drag to orbit, right-drag to pan, or scroll to zoom. Touchscreens support pinch and two-finger pan.
+Open index.html in a browser with WebGL 2. The viewer works offline. Drag to orbit, right-drag to pan and scroll to zoom. Use two fingers to pan or pinch on touchscreens.
 
-The model covers the main campus and nearby blocks. It approximates exterior geometry on flat terrain. Building outlines, roads, paths, and some floor counts come from OpenStreetMap. Other heights, trees, architectural details, and athletic facilities are illustrative. The Lyceum and Vaught-Hemingway Stadium have custom geometry. No interiors are included.
+The Lyceum uses a hand-built exterior based on the mapped footprint and [historical photographs](https://commons.wikimedia.org/wiki/File:Olemisslyceum.jpg). See the [UM buildings guide](https://catalog.olemiss.edu/2008/fall/university/buildings.pdf). The reference photograph is not bundled. Dimensions, materials, planting, furniture and grades around foundations are estimates. This is a visualization, not a surveyed model. No interiors.
 
-Map data in campus.js © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Coordinates are local metres east and south of 34.3655, -89.536. Each entry contains feature type, coordinates, name, subtype, and mapped level count or zero. The file includes the adapted geographic database.
+## Sources
 
-To rebuild viewer.js after editing main.js, run these commands in this directory with Node.js installed.
+- campus.js contains the adapted geographic database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Local metres east and south of 34.3655, -89.536. Rows contain feature type, coordinates, name, subtype and level count or zero.
+- heights.js is a 512 by 512 [USGS 3DEP elevation service](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) export, WGS84 bounds -89.55122,34.35153,-89.52078,34.37677. Centimetres relative to 155 m, north first. Output spacing about 5.5 m, not a statement of source accuracy. Grades are blended around featured buildings.
+- materials.js packages JPEG maps and a Radiance HDR environment from [Poly Haven](https://polyhaven.com/license) under CC0. [Red Brick 03](https://polyhaven.com/a/red_brick_03), [Grass Ground](https://polyhaven.com/a/grass_ground), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Brushed Concrete](https://polyhaven.com/a/brushed_concrete), [Spruit Sunrise](https://polyhaven.com/a/spruit_sunrise).
+- Three.js MIT license in THREE-LICENSE.txt.
+
+## Build
+
+Edit main.js and rebuild viewer.js using Node.js.
 
     npm install --no-save three@0.170.0 esbuild@0.28.2
     npx esbuild main.js --bundle --minify --outfile=viewer.js
-
-Three.js is bundled under the MIT license. See THREE-LICENSE.txt.
