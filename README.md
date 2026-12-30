@@ -21,3 +21,9 @@ Edit main.js and rebuild viewer.js using Node.js.
 The Student Union uses the [architects' project photographs](https://eleyguildhardy.com/work/ole-miss-student-union/) as a visual reference. Its terrace placement and dimensions are approximate. The stadium, library, Pavilion, Walk of Champions and Ventress Hall have illustrative details. Most other buildings are generated from footprints and estimated heights. Tree locations and branching are procedural. Far trees use crossed foliage cards and nearby trees add branches and more foliage. Some intersections, slopes and foundations may clip when seen close up.
 
 The offline material pack is loaded with the page and its JPEG textures are decoded asynchronously. This does not stream geographic tiles or use GPU-native KTX2 compression. Drag performance depends on resolution, device and view.
+
+## Landscape rendering
+
+The opening view looks down the approach to the Lyceum. A procedural cloud sky is paired with the HDR environment for indirect light and reflections. Instanced foliage clusters and tapered grass blades respond to the same travelling wind field. Branching trees, contact shading and fallen leaves are concentrated near the Lyceum and the Walk of Champions. Tree placement is illustrative.
+
+Set the operating system's Reduce Motion preference to freeze vegetation and skip camera flights. The viewer renders on demand when zoomed far out and pauses wind animation when hidden.

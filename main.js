@@ -11,19 +11,19 @@ renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
 const controls = new OrbitControls(camera, renderer.domElement)
 controls.screenSpacePanning = false
-controls.maxPolarAngle = 1.51
+controls.maxPolarAngle = 1.84
 controls.maxDistance = 2000
 controls.minDistance = 6
 scene.background = new T.Color(0xb6d4e6)
-scene.fog = new T.FogExp2(0xd3e1e5, 0.00021)
-const sun = new T.DirectionalLight(0xffeed0, 2.5)
-scene.add(new T.HemisphereLight(0xfffaff, 0xc2ceec, 0.45), sun, sun.target)
+scene.fog = new T.FogExp2(0xd3e1e5, 0.00036)
+const sun = new T.DirectionalLight(0xffe2be, 2.82)
+scene.add(new T.HemisphereLight(0xfffaff, 0xbec8dd, 1.02), sun, sun.target)
 sun.castShadow = true
 sun.shadow.mapSize.setScalar(
   Math.min(4096, renderer.capabilities.maxTextureSize),
 )
-sun.shadow.normalBias = 0.09
-sun.shadow.bias = -0.00016
+sun.shadow.normalBias = 0.024
+sun.shadow.bias = -0.000009
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js'
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 0.84
@@ -68,7 +68,7 @@ function surface(key, tint, strength = 0.65) {
   mat.aoMapIntensity = 0.65
   return mat
 }
-const brick = surface('red_brick_03', 0xc38e80),
+const brick = surface('red_brick_03', 0xcb9888),
   cement = surface('brushed_concrete', 0xe5d7c4),
   paving = surface('asphalt_02', 0xbdbcc0)
 const meadow = surface('grass_ground', 0xb1ec8f)
@@ -79,8 +79,9 @@ pending.push(
       (t) => {
         t.mapping = T.EquirectangularReflectionMapping
         scene.environment = t
-        scene.background = t
-        scene.environmentIntensity = 0.52
+        scene.environmentRotation.y = 1.9
+        scene.background = new T.Color(0x95bcd4)
+        scene.environmentIntensity = 0.46
         scene.backgroundIntensity = 0.95
         request()
         resolve()
@@ -90,10 +91,39 @@ pending.push(
     ),
   ),
 )
+// A continuous, world-aligned sky keeps the HDR panorama's distant ground out of view.
+const sky = new T.Mesh(
+  new T.SphereGeometry(4000, 48, 24),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    vertexShader: `varying vec3 dir;
+ void main(){dir=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
+    fragmentShader: `varying vec3 dir;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float noise(vec2 p){
+ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+ void main(){
+ vec3 v=normalize(dir);float h=max(0.,v.y);
+ vec3 color=mix(vec3(1.12,1.01,.85),vec3(.115,.365,.73),smoothstep(0.,.77,pow(h,.66)));
+ vec2 p=v.xz*2.8/(h+.13);float clouds=0.,amp=.5;
+ for(int i=0;i<6;i++){clouds+=amp*noise(p);p=mat2(1.65,1.23,-1.23,1.65)*p; amp*=.52;}
+ color=mix(color,vec3(1.68,1.54,1.3),smoothstep(.49,.78,clouds)*smoothstep(.01,.18,h)*.86);
+ gl_FragColor=vec4(color,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`,
+  }),
+)
+sky.frustumCulled = false
+sky.renderOrder = 1000
+scene.add(sky)
+
 const glass = new T.MeshStandardMaterial({
-  color: 0x15232a,
-  metalness: 0.42,
-  roughness: 0.17,
+  color: 0x34475a,
+  metalness: 0.32,
+  roughness: 0.245,
   envMapIntensity: 1.15,
 })
 function consolidate(parent) {
@@ -514,7 +544,7 @@ function wing(x, z, width, depth, height, rows, bays) {
     const slope = 0.17
     box(
       L,
-      0x5b5d5d,
+      0x4a4d51,
       x,
       height + 0.48 + (depth * slope) / 4,
       z + (s * depth) / 4,
@@ -570,6 +600,16 @@ for (let i = 0; i < 6; i++) {
     )
   }
 }
+for (let i = -26; i <= 26; i++)
+  box(L, white, i * 0.35, 15.04, 8.85, 0.17, 0.22, 0.24)
+for (const s of [-1, 1]) {
+  for (let i = 0; i < 5; i++) {
+    const ax = s * (10.8 + i * 3.6)
+    box(L, 0x35251e, ax, 0.46, -0.98, 1.13, 0.5, 0.06)
+    for (let j = -4; j <= 4; j++)
+      box(L, 0x594739, ax + j * 0.12, 0.46, -0.936, 0.027, 0.5, 0.045)
+  }
+}
 box(L, cream, 0, 14.63, 6, 18.6, 1.15, 5.5)
 box(L, cream, 0, 15.28, 6, 19.4, 0.3, 6)
 const triangle = new T.Shape()
@@ -587,6 +627,10 @@ mesh(
 )
 for (const s of [-1, 1])
   box(L, cream, s * 4.87, 17.45, 5.9, 10.65, 0.33, 6.4).rotation.z = -s * 0.377
+for (let s of [-1, 1]) {
+  box(L, trim, s * 4.44, 17.11, 8.65, 9.56, 0.12, 0.22).rotation.z = -s * 0.377
+}
+box(L, trim, 0, 15.57, 8.74, 18.4, 0.15, 0.28)
 const clock = canvas(256)
 clock.translate(128, 128)
 clock.fillStyle = '#fdf3d9'
@@ -600,6 +644,7 @@ clock.rotate(-1.1)
 clock.fillRect(-6, -67, 12, 78)
 clock.rotate(2.2)
 clock.fillRect(-4, -93, 8, 104)
+mesh(L, new T.TorusGeometry(1.09, 0.065, 10, 64), 0x604831, 0, 16.95, 8.705)
 mesh(L, new T.CircleGeometry(1.13, 48), 0x352e27, 0, 16.95, 8.66)
 mesh(
   L,
@@ -632,6 +677,35 @@ for (const s of [-1, 1]) {
 }
 box(L, white, 0, 21.52, -11, 3.12, 0.25, 3.12)
 column(L, 0x393632, 0, 22.6, -11, 0.085, 2.3, 0.01)
+for (let j = 0; j < 8; j++)
+  box(L, 0xb7a78d, 0, 1.23 - j * 0.16, 8.84 + j * 0.365, 17, 0.04, 0.049)
+for (let s of [-1, 1]) {
+  box(L, 0x392821, s * 0.525, 2.93, 4.224, 0.067, 3.09, 0.04)
+  mesh(L, new T.SphereGeometry(0.067, 10, 6), 0xbc9756, s * 0.12, 2.54, 4.29)
+}
+const slate = new T.MeshStandardMaterial({
+  color: 0x4d5559,
+  roughness: 0.69,
+  metalness: 0.28,
+})
+function roofSeams(x, z, w, d, h) {
+  for (let s of [-1, 1])
+    for (let j = 0.4; j < w; j += 0.68) {
+      box(
+        L,
+        slate,
+        x - w / 2 + j,
+        h + 0.575 + (d * 0.17) / 4,
+        z + (s * d) / 4,
+        0.042,
+        0.058,
+        d * 0.512 + 0.4,
+      ).rotation.x = s * Math.atan(0.17)
+    }
+}
+roofSeams(0, -15, 18, 38, 14.3)
+for (let s of [-1, 1]) roofSeams(s * 18, -14, 18, 26, 10.6)
+
 consolidate(L)
 // Curved metal roof and glazed north entrance of the Pavilion
 const arenaGroup = group(12, 288, -0.54)
@@ -815,7 +889,12 @@ for (let i = 0; i < 48000; i++) {
   const r = 3.4 + random() * 3.6
   const terraceDistance = (x - 171) * 0.57 + (z + 121) * 0.82
   const alongTerrace = (x - 171) * 0.82 - (z + 121) * 0.57
-  if (Math.abs(alongTerrace) < 30 && terraceDistance > -5 && terraceDistance < 31) continue
+  if (
+    Math.abs(alongTerrace) < 30 &&
+    terraceDistance > -5 &&
+    terraceDistance < 31
+  )
+    continue
   trees.push([x, z, r])
   const shade = ground.createRadialGradient(x, z, 0, x, z, r * 1.6)
   shade.addColorStop(0, '#14200992')
@@ -825,31 +904,111 @@ for (let i = 0; i < 48000; i++) {
 }
 const dummy = new T.Object3D()
 // Crossed foliage sprays, with branch structure in nearby cells.
-function foliage() {
-  const c = canvas(512)
-  for (let i = 0; i < 115; i++) {
-    const a = random() * tau,
-      r = Math.sqrt(random()) * 191,
-      x = 256 + Math.cos(a) * r,
-      y = 256 + Math.sin(a) * r
-    const shade = 40 + random() * 36 - y * 0.042
-    for (let k = 0; k < 125; k++) {
-      const dx = random() * 2 - 1,
-        dy = random() * 2 - 1
-      if (dx * dx + dy * dy > 1) continue
-      c.fillStyle =
-        'hsl(' + (74 + random() * 25) + ',32%,' + (shade + random() * 14) + '%)'
-      c.beginPath()
-      c.ellipse(
-        x + dx * 59,
-        y + dy * 51,
-        2 + random() * 4,
-        1 + random() * 2,
-        random() * 3,
-        0,
-        tau,
+// A shared travelling gust field bends tips more than their attachment points.
+const windTime = { value: 0 }
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const breeze = `
+uniform float windTime;
+float gust(vec2 p){
+ return .52*sin(dot(p,vec2(.55,.32))-windTime*1.45)+.28*sin(dot(p,vec2(-1.6,.64))-windTime*2.1)+.2*sin(p.x*3.7+windTime*3.35);
+}
+`
+function vegetationShader(mat, isGrass) {
+  mat.customProgramCacheKey = () => (isGrass ? 'meadow-v1' : 'foliage-v1')
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.windTime = windTime
+    shader.vertexShader =
+      breeze +
+      'varying vec2 plant;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+ vec3 root=instanceMatrix[3].xyz;
+ float tip=clamp(position.y+.5,0.,1.);
+ float wave=gust(root.xz+position.xz);
+ float variation=.5+.5*sin(root.x*2.74+root.z*5.1);
+ plant=vec2(tip,variation);
+ vec4 mvPosition=instanceMatrix*vec4(transformed,1.);
+ ${
+   isGrass
+     ? `
+ mvPosition.xz+=vec2(.07,.037)*tip*tip*(.28+wave);
+ `
+     : `
+ float reach=clamp(length(instanceMatrix[0].xyz)*.33,.1,1.);
+ mvPosition.xz+=vec2(.13,.052)*reach*wave*(.36+.64*tip);
+ mvPosition.y+=.035*sin(windTime*2.3+root.z+position.x*3.)*reach;
+ `
+ }
+ mvPosition=modelViewMatrix*mvPosition;
+ gl_Position=projectionMatrix*mvPosition;
+ `,
       )
+    shader.fragmentShader =
+      'varying vec2 plant;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <normal_fragment_begin>',
+          `
+ #include <normal_fragment_begin>
+ normal=normalize(normal*${isGrass ? '.22' : '.38'}+mat3(viewMatrix)*vec3(0.,1.,0.));
+ `,
+        )
+        .replace(
+          '#include <color_fragment>',
+          `
+ #include <color_fragment>
+ ${
+   isGrass
+     ? `
+ diffuseColor.rgb*=mix(vec3(.38,.46,.29),vec3(1.45,1.42,.95),plant.x)*(.76+.43*plant.y);
+ `
+     : `
+ diffuseColor.rgb*=mix(vec3(.67,.77,.78),vec3(1.38,1.25,.94),plant.x)*(.85+.29*plant.y);
+ `
+ }
+ `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+ outgoingLight+=diffuseColor.rgb*vec3(.22,.21,.085)*plant.x;
+ #include <opaque_fragment>
+ `,
+        )
+  }
+}
+// Shaded leaf clusters with tapered silhouettes and sunlit midribs.
+function foliage() {
+  const c = canvas(1024)
+  for (let i = 0; i < 125; i++) {
+    const a = random() * tau,
+      r = Math.sqrt(random()) * 387,
+      x = 512 + Math.cos(a) * r,
+      y = 512 + Math.sin(a) * r
+    const shade = 42 + random() * 23 - y * 0.016
+    for (let j = 0; j < 91; j++) {
+      const t = random() * tau,
+        d = Math.sqrt(random()) * 115
+      c.save()
+      c.translate(x + Math.cos(t) * d, y + Math.sin(t) * d * 0.84)
+      c.rotate(t + random() - 0.5)
+      const l = 9 + random() * 22,
+        w = l * (0.23 + random() * 0.17),
+        lit = shade + random() * 18
+      c.fillStyle = 'hsl(' + (68 + random() * 30) + ',29%,' + lit + '%)'
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.quadraticCurveTo(l * 0.42, w, l, 0)
+      c.quadraticCurveTo(l * 0.55, -w, 0, 0)
       c.fill()
+      c.strokeStyle = '#f9ffd54d'
+      c.lineWidth = 1
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.lineTo(l * 0.85, 0)
+      c.stroke()
+      c.restore()
     }
   }
   return texture(c)
@@ -857,18 +1016,11 @@ function foliage() {
 const leaves = new T.MeshStandardMaterial({
   map: foliage(),
   side: T.DoubleSide,
-  alphaTest: 0.39,
-  roughness: 0.88,
+  alphaTest: 0.46,
+  roughness: 0.93,
 })
-leaves.onBeforeCompile = (shader) => {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    '#include <normal_fragment_begin>',
-    `
- #include <normal_fragment_begin>
- normal=normalize(normal*.45+mat3(viewMatrix)*vec3(0.,1.,0.));
- `,
-  )
-}
+vegetationShader(leaves, false)
+
 const trunk = new T.MeshStandardMaterial({ color: 0x56402e })
 const bladeGeo = new T.PlaneGeometry(1, 1),
   stick = new T.CylinderGeometry(0.54, 1, 1, 6)
@@ -894,6 +1046,7 @@ function addSet(parent, geo, mat, items, cast = true) {
   parent.add(set)
 }
 const forest = []
+const groveTrees = []
 for (const [key, list] of chunks) {
   const [x, z] = key.split(':').map((v) => Number(v) * 140 + 70)
   const cell = new T.Group(),
@@ -911,6 +1064,12 @@ for (const [key, list] of chunks) {
       species = Math.floor(random() * 3)
     const tone = [0x587539, 0x748448, 0x436642][species],
       spread = [1.22, 1, 0.78][species]
+    if (Math.hypot(a - 222, b + 109) < 43) {
+      groveTrees.push([a, b, r])
+      // Preserve the seeded distribution of the remaining trees.
+      for (let j = 0; j < 20; j++) random()
+      continue
+    }
     stems.push([a, h + r * 0.76, b, 0.069 * r, 1.6 * r, 0.069 * r, 0, 0])
     for (let j = 0; j < 2; j++)
       distant.push([
@@ -972,15 +1131,188 @@ function forestLOD() {
     far.visible = !near.visible
   }
 }
+// Broad live-oak silhouettes along the approach. Each fork tapers into smaller sprays.
+const contact = canvas(128)
+const falloff = contact.createRadialGradient(64, 64, 0, 64, 64, 64)
+falloff.addColorStop(0, '#100a03e0')
+falloff.addColorStop(0.33, '#1d1009a0')
+falloff.addColorStop(1, '#30251300')
+contact.fillStyle = falloff
+contact.fillRect(0, 0, 128, 128)
+const earthShade = new T.MeshBasicMaterial({
+  map: texture(contact),
+  transparent: true,
+  depthWrite: false,
+  side: T.DoubleSide,
+})
+const soil = []
+const specimens = new T.Group()
+scene.add(specimens)
+const limbsGeo = [],
+  clusters = []
+const bark = canvas(512)
+bark.fillStyle = '#625247'
+bark.fillRect(0, 0, 512, 512)
+for (let i = 0; i < 5700; i++) {
+  const x = random() * 512,
+    y = random() * 512
+  bark.beginPath()
+  bark.moveTo(x, y)
+  bark.lineTo(x + random() * 6 - 3, y + random() * 68)
+  bark.strokeStyle = random() > 0.5 ? '#271d1847' : '#a595772f'
+  bark.lineWidth = random() * 3.4
+  bark.stroke()
+}
+const barkMap = texture(bark)
+function branch(p, q, r, end) {
+  const d = q.clone().sub(p)
+  const geo = new T.CylinderGeometry(end, r, d.length() + r * 0.21, 9)
+  geo.applyQuaternion(
+    new T.Quaternion().setFromUnitVectors(
+      new T.Vector3(0, 1, 0),
+      d.normalize(),
+    ),
+  )
+  const mid = p.clone().lerp(q, 0.5)
+  limbsGeo.push(geo.translate(mid.x, mid.y, mid.z))
+}
+function fork(p, angle, pitch, length, radius, depth) {
+  const q = p
+    .clone()
+    .addScaledVector(
+      new T.Vector3(Math.cos(angle), pitch, Math.sin(angle)).normalize(),
+      length,
+    )
+  branch(p, q, radius, radius * 0.65)
+  if (depth <= 1) {
+    for (let j = 0; j < 5; j++) {
+      const scale = 1.08 + random() * 2.03
+      clusters.push([
+        q.x + random() * 1.95 - 0.975,
+        q.y + random() * 1.53 - 0.62,
+        q.z + random() * 1.95 - 0.975,
+        scale,
+        scale * 0.85,
+        1,
+        random() * tau,
+        random() * 2 - 1,
+        [0x627738, 0x788a40, 0x47612c, 0x91a050][j % 4],
+      ])
+    }
+  }
+  if (depth > 0)
+    for (const s of [-1, 1])
+      fork(
+        q,
+        angle + s * (0.25 + random() * 0.78),
+        pitch * 0.5 + random() * 0.95 - 0.22,
+        length * (0.6 + random() * 0.19),
+        radius * 0.57,
+        depth - 1,
+      )
+}
+for (const [x, z, r] of [
+  [30, -4.2, 1.02],
+  [30, 27.6, 1.03],
+  [27, -16, 1.13],
+  [25, 37, 1.25],
+  [-8, 40, 1],
+  [-6, -33, 1.1],
+]) {
+  const root = new T.Vector3(x, grade(x, z) - 0.2, z)
+  soil.push([x, grade(x, z) + 0.068, z, 5, 5, 1, 0, -Math.PI / 2])
+  let start = root
+  for (let j = 0; j < 6; j++) {
+    const next = start
+      .clone()
+      .add(new T.Vector3(random() * 0.4 - 0.2, 1.36 * r, random() * 0.4 - 0.2))
+    branch(start, next, r * (0.77 - 0.072 * j), r * (0.67 - 0.072 * j))
+    if (j >= 2)
+      for (let k = 0; k < 3; k++)
+        fork(
+          next,
+          j * 1.79 + (k * tau) / 3,
+          0.38 + random() * 0.86,
+          3.5 * r,
+          0.32 * r,
+          4,
+        )
+    start = next
+  }
+  for (let j = 0; j < 9; j++)
+    branch(
+      root.clone().add(new T.Vector3(0, 1, 0)),
+      root
+        .clone()
+        .add(
+          new T.Vector3(Math.sin(j * 2.4) * 1.7, 0.16, Math.cos(j * 2.4) * 1.7),
+        ),
+      0.27,
+      0.13,
+    )
+}
+const groveWood = new T.Group()
+scene.add(groveWood)
+const startIndex = limbsGeo.length,
+  leafIndex = clusters.length
+for (const [x, z, r] of groveTrees) {
+  const base = new T.Vector3(x, grade(x, z) - 0.1, z)
+  const crown = base
+    .clone()
+    .add(new T.Vector3(random() - 0.5, r * 0.85, random() - 0.5))
+  soil.push([x, grade(x, z) + 0.083, z, r * 0.8, r * 0.8, 1, 0, -Math.PI / 2])
+  for (let i = 0; i < 7; i++) {
+    const angle = i * 2.41 + x
+    const tip = base
+      .clone()
+      .add(
+        new T.Vector3(
+          Math.cos(angle) * r * 0.22,
+          0.09,
+          Math.sin(angle) * r * 0.22,
+        ),
+      )
+    branch(
+      base.clone().add(new T.Vector3(0, r * 0.18, 0)),
+      tip,
+      0.036 * r,
+      0.013 * r,
+    )
+  }
+  branch(base, crown, r * 0.098, r * 0.055)
+  for (let j = 0; j < 7; j++)
+    fork(crown, j * 2.4, 0.63 + random() * 1.7, r * 0.57, r * 0.052, 2)
+}
+mesh(
+  groveWood,
+  mergeGeometries(limbsGeo.splice(startIndex)),
+  new T.MeshStandardMaterial({ map: barkMap, roughness: 1 }),
+)
+addSet(groveWood, bladeGeo, leaves, clusters.splice(leafIndex))
+mesh(
+  specimens,
+  mergeGeometries(limbsGeo),
+  new T.MeshStandardMaterial({
+    map: barkMap,
+    bumpMap: barkMap,
+    bumpScale: 0.085,
+    roughness: 1,
+  }),
+)
+addSet(specimens, bladeGeo, leaves, clusters)
+
+for (const z of [4.4, 16.8])
+  soil.push([30.25, 0.068, z, 2.3, 3.7, 1, 0, -Math.PI / 2])
+addSet(scene, bladeGeo, earthShade, soil, false)
 const smallPlants = new T.Group()
 scene.add(smallPlants)
 const blades = [],
   hedge = [],
   litter = [],
   petals = []
-for (let i = 0; i < 48000; i++) {
-  const x = random() * 36 + 7,
-    z = random() * 72 - 36
+for (let i = 0; i < 110000; i++) {
+  const x = random() * 41 + 7,
+    z = random() * 59 - 22
   if (Math.abs(x - 18 + 0.094 * (z - 8)) < 4.45) continue
   const col =
     mask[
@@ -989,7 +1321,7 @@ for (let i = 0; i < 48000; i++) {
     ]
   if (
     ![103, 98].includes(col) ||
-    Math.abs(z - 7 - x * 0.11) < 3 ||
+    Math.abs(z - 6.83 - x * 0.11) < 1.96 ||
     (x < 12 && Math.abs(z - 7) < 12)
   )
     continue
@@ -997,12 +1329,12 @@ for (let i = 0; i < 48000; i++) {
     x,
     0.072,
     z,
-    0.028,
-    0.08 + random() * 0.11,
+    0.016 + random() * 0.013,
+    0.055 + random() * 0.105,
     1,
     random() * tau,
     random() - 0.5,
-    random() > 0.5 ? 0x879348 : 0x52602b,
+    random() > 0.5 ? 0x72843b : 0x50662c,
   ])
   if (random() < 0.024)
     litter.push([
@@ -1021,7 +1353,22 @@ const grassMat = new T.MeshStandardMaterial({
   side: T.DoubleSide,
   roughness: 1,
 })
-addSet(smallPlants, bladeGeo, grassMat, blades, false)
+const grassBladeMaterial = grassMat.clone()
+vegetationShader(grassBladeMaterial, true)
+const grassGeo = new T.BufferGeometry()
+grassGeo.setAttribute(
+  'position',
+  new T.Float32BufferAttribute(
+    [
+      -0.5, -0.5, 0, 0.5, -0.5, 0, -0.3, 0.05, 0.006, 0.5, -0.5, 0, 0.28, 0.05,
+      0.006, -0.3, 0.05, 0.006, -0.3, 0.05, 0.006, 0.28, 0.05, 0.006, 0.05, 0.5,
+      0.023,
+    ],
+    3,
+  ),
+)
+grassGeo.computeVertexNormals()
+addSet(smallPlants, grassGeo, grassBladeMaterial, blades, false)
 addSet(smallPlants, bladeGeo, grassMat, litter, false)
 for (let s of [-1, 1]) {
   box(L, 0x49311e, s * 18, 0.046, 0.4, 16, 0.07, 2)
@@ -1068,6 +1415,36 @@ const lawn = mesh(
 lawn.geometry.setAttribute('uv1', lawn.geometry.attributes.uv)
 lawn.rotation.x = -Math.PI / 2
 lawn.castShadow = false
+// Break up repetition in the scanned turf with broad growth bands and fine patches.
+function terrainTint(mat, local) {
+  mat.customProgramCacheKey = () => (local ? 'turf' : 'campus')
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec2 field;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+ #include <begin_vertex>
+ field=(modelMatrix*vec4(position,1.)).xz;
+ `,
+      )
+    shader.fragmentShader =
+      'varying vec2 field;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+ #include <color_fragment>
+ vec2 p=field;
+ float patchiness=sin(p.x*.36+sin(p.y*.7))*cos(p.y*.33)+.48*sin(dot(p,vec2(1.8,1.29)))+.24*sin(p.x*7.1+sin(p.y*4.1));
+ float meadowMask=${local ? '1.' : 'smoothstep(.003,.035,diffuseColor.g-diffuseColor.r)'};
+ diffuseColor.rgb*=1.+meadowMask*(vec3(.13,.083,.035)*patchiness+.045*sin(p.y*2.4+p.x*.3));
+ `,
+      )
+  }
+}
+terrainTint(meadow, true)
+terrainTint(lawn.material, false)
+
 // Local lawn and the paths around University Circle.
 cement.color.multiplyScalar(3.2)
 meadow.color.multiplyScalar(1.72)
@@ -1112,6 +1489,89 @@ for (const [kind, ring] of campus) {
   batch(tileUv(geo, 4), paving)
 }
 const park = new T.Group()
+// Keep the high-density understory near the Walk inside its own culling volume.
+const undergrowth = new T.Group()
+scene.add(undergrowth)
+const sprouts = [],
+  dropped = []
+const leafShape = new T.Shape()
+leafShape.moveTo(0, -0.5)
+leafShape.quadraticCurveTo(0.78, 0, 0, 0.5)
+leafShape.quadraticCurveTo(-0.78, 0, 0, -0.5)
+const leafLitter = new T.ShapeGeometry(leafShape, 4)
+for (let j = 0; j < 65000; j++) {
+  const u = random() * 68 - 17,
+    side = random() > 0.5 ? 1 : -1,
+    v = side * (2.58 + random() * 15)
+  const x = 219 + 0.68 * u - 0.735 * v,
+    z = -114 + 0.735 * u + 0.68 * v
+  const pixel =
+    4 * (Math.floor((z + 1250) * scale) * 4096 + Math.floor((x + 1400) * scale))
+  if (![98, 103].includes(mask[pixel]) || u < -6) continue
+  sprouts.push([
+    x,
+    grade(x, z) + 0.045,
+    z,
+    0.033,
+    0.1 + random() * 0.14,
+    1,
+    random() * tau,
+    random() - 0.5,
+    random() > 0.5 ? 0x76853e : 0x53602c,
+  ])
+}
+for (let j = 0; j < 620; j++) {
+  const u = random() * 44 - 10,
+    v = (random() > 0.5 ? 1 : -1) * (2.1 - Math.pow(random(), 4) * 2)
+  const x = 219 + 0.68 * u - 0.735 * v,
+    z = -114 + 0.735 * u + 0.68 * v
+  dropped.push([
+    x,
+    grade(x, z) + 0.233,
+    z,
+    0.088,
+    0.085 + random() * 0.102,
+    1,
+    random() * tau,
+    -1.49,
+    [0x9b612e, 0xbe8b3b, 0x9c7737][j % 3],
+  ])
+}
+addSet(undergrowth, grassGeo, grassBladeMaterial, sprouts, false)
+addSet(undergrowth, leafLitter, grassMat, dropped, false)
+const scattered = []
+for (let i = 0; i < 150; i++) {
+  const x = 23 + random() * 20,
+    z =
+      9.2 +
+      (x - 21.55) * 0.11 +
+      (random() > 0.5 ? 1 : -1) * (1.73 - random() ** 4 * 1.58)
+  scattered.push([
+    x,
+    0.16,
+    z,
+    0.071,
+    0.088 + random() * 0.07,
+    1,
+    random() * tau,
+    -1.48,
+    i % 2 ? 0x925128 : 0xc89e45,
+  ])
+}
+addSet(smallPlants, leafLitter, grassMat, scattered, false)
+for (let x = 22; x < 44; x += 2.6) {
+  box(
+    park,
+    0x665544,
+    x,
+    0.148,
+    9.2 + (x - 21.55) * 0.11,
+    0.018,
+    0.004,
+    3.69,
+  ).rotation.y = -0.11
+}
+
 scene.add(park)
 const patch = new T.PlaneGeometry(91, 82, 220, 200).rotateX(-Math.PI / 2)
 tileUv(patch, 2.51)
@@ -1223,7 +1683,7 @@ for (const [m, gs] of batches) mesh(park, mergeGeometries(gs), m)
 batches.clear()
 for (const s of [-1, 1]) {
   const x = 24,
-    z = 9 + s * 17
+    z = 9.7 + s * 12.8
   column(park, iron, x, 2.44, z, 0.086, 4.8, 0.058)
   for (const [y, r, h] of [
     [0.43, 0.18, 0.83],
@@ -1238,11 +1698,11 @@ for (const s of [-1, 1]) {
     column(L, iron, a, 0.92 + t * 0.45, 10 - t * 1.14, 0.037, 1.01)
   }
   box(L, iron, s * 8.15, 1.47, 10, 0.08, 0.082, 3.03).rotation.x = 0.41
-  const bz = 9 + s * 4.6
+  const bz = 10.6 + s * 6.2
   for (let i = 0; i < 5; i++)
-    box(park, 0x633e26, 30 + i * 0.12, 0.56, bz, 0.105, 0.075, 2.1)
+    box(park, 0x442819, 30 + i * 0.12, 0.56, bz, 0.105, 0.075, 2.1)
   for (let i = 0; i < 4; i++)
-    box(park, 0x633e26, 30.52 + i * 0.025, 0.7 + i * 0.115, bz, 0.08, 0.09, 2.1)
+    box(park, 0x442819, 30.52 + i * 0.025, 0.7 + i * 0.115, bz, 0.08, 0.09, 2.1)
   for (const t of [-1, 1])
     box(park, iron, 30.23, 0.32, bz + t * 0.77, 0.45, 0.53, 0.085)
   if (s > 0)
@@ -1311,7 +1771,7 @@ letters.fillStyle = '#faf6e8'
 letters.font = 'bold 72px Georgia'
 letters.fillText('WALK OF CHAMPIONS', 512, 90)
 for (const s of [-1, 1]) {
-  box(arch, 0x8f4536, s * 3, 1.9, 0, 0.78, 4.1, 0.78)
+  box(arch, brick, s * 3, 1.9, 0, 0.78, 4.1, 0.78)
   for (let j = 0; j < 3; j++)
     box(
       arch,
@@ -1408,7 +1868,7 @@ for (const [k, r, n, b, f] of campus) {
 }
 
 const views = [
-  ['The Lyceum', 5, 8, 7, 53, 2.2, 27],
+  ['The Lyceum', 5, 8.25, 7.5, 51, 2.18, 12.83],
   ['Campus overview', 0, 0, 110, 225, 1130, 600],
   ['The Circle', 95, 0, 15, 243, 111, 109],
   ['The Grove', 300, 2, -30, 417, 145, 103],
@@ -1449,7 +1909,7 @@ function draw() {
   ) {
     shadowSize = size
     sun.target.position.copy(controls.target)
-    sun.position.copy(controls.target).add(new T.Vector3(465, 610, 485))
+    sun.position.copy(controls.target).add(new T.Vector3(515, 425, -390))
     const c = sun.shadow.camera
     Object.assign(c, {
       left: -size,
@@ -1457,14 +1917,25 @@ function draw() {
       top: size,
       bottom: -size,
       near: 0.5,
-      far: 3600,
+      far: 2800,
     })
     c.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate = true
   }
   forestLOD()
+  specimens.visible = camera.position.length() < 410
   smallPlants.visible = camera.position.length() < 160
+  const groveDistance = Math.hypot(
+    camera.position.x - 219,
+    camera.position.z + 114,
+    camera.position.y,
+  )
+  undergrowth.visible = groveDistance < 105
+  groveWood.visible = groveDistance < 1300
+  windTime.value = motion.matches ? 0 : performance.now() * 0.001
   renderer.render(scene, camera)
+  if (!motion.matches && !document.hidden && controls.getDistance() < 360)
+    request()
 }
 function request() {
   if (!frame) frame = requestAnimationFrame(draw)
@@ -1516,6 +1987,8 @@ function resize() {
   camera.updateProjectionMatrix()
   request()
 }
+motion.addEventListener('change', request)
+document.addEventListener('visibilitychange', request)
 window.onresize = resize
 resize()
 visit(0, true)
