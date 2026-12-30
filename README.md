@@ -17,3 +17,7 @@ Edit main.js and rebuild viewer.js using Node.js.
 
     npm install --no-save three@0.170.0 esbuild@0.28.2
     npx esbuild main.js --bundle --minify --outfile=viewer.js
+
+The Student Union uses the [architects' project photographs](https://eleyguildhardy.com/work/ole-miss-student-union/) as a visual reference. Its terrace placement and dimensions are approximate. The stadium, library, Pavilion, Walk of Champions and Ventress Hall have illustrative details. Most other buildings are generated from footprints and estimated heights. Tree locations and branching are procedural. Far trees use crossed foliage cards and nearby trees add branches and more foliage. Some intersections, slopes and foundations may clip when seen close up.
+
+The offline material pack is loaded with the page and its JPEG textures are decoded asynchronously. This does not stream geographic tiles or use GPU-native KTX2 compression. Drag performance depends on resolution, device and view.
